@@ -27,13 +27,13 @@ try:
     from langchain_community.embeddings import OllamaEmbeddings
     from langchain_community.vectorstores import Chroma
     from langchain_community.llms import Ollama
-    from langchain_community.document_loaders import TextLoader
+    from langchain_community.document_loaders import TextLoader, PyPDFLoader
     from langchain.text_splitter import RecursiveCharacterTextSplitter
     
     print("\n✅ Dépendances chargées")
 except ImportError as e:
     print(f"\n❌ Erreur : {e}")
-    print("Installez les dépendances : pip install langchain langchain-community")
+    print("Installez les dépendances : pip install langchain langchain-community pypdf")
     sys.exit(1)
 
 try:
@@ -58,7 +58,14 @@ try:
         print(f"  ✗ Document non trouvé : {DOCUMENT_PATH}")
         sys.exit(1)
     
-    loader = TextLoader(DOCUMENT_PATH, encoding="utf-8")
+    # Détection du type de fichier et chargement approprié
+    if DOCUMENT_PATH.lower().endswith('.pdf'):
+        loader = PyPDFLoader(DOCUMENT_PATH)
+        print("  ℹ️  Type de document: PDF")
+    else:
+        loader = TextLoader(DOCUMENT_PATH, encoding="utf-8")
+        print("  ℹ️  Type de document: Texte")
+    
     documents = loader.load()
     
     text_splitter = RecursiveCharacterTextSplitter(

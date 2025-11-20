@@ -21,16 +21,17 @@ class RAGPipeline:
             from langchain_community.embeddings import OllamaEmbeddings
             from langchain_community.vectorstores import Chroma
             from langchain_community.llms import Ollama
-            from langchain_community.document_loaders import TextLoader
+            from langchain_community.document_loaders import TextLoader, PyPDFLoader
             from langchain.text_splitter import RecursiveCharacterTextSplitter
             
             self.OllamaEmbeddings = OllamaEmbeddings
             self.Chroma = Chroma
             self.Ollama = Ollama
             self.TextLoader = TextLoader
+            self.PyPDFLoader = PyPDFLoader
             self.RecursiveCharacterTextSplitter = RecursiveCharacterTextSplitter
         except ImportError:
-            raise ImportError("Veuillez installer les dépendances : pip install langchain langchain-community")
+            raise ImportError("Veuillez installer les dépendances : pip install langchain langchain-community pypdf")
         
         self.embeddings = None
         self.vectorstore = None
@@ -63,14 +64,20 @@ class RAGPipeline:
         print("✅ Pipeline RAG initialisé")
     
     def ingest_document(self, document_path: str, chunk_size: int = 500, chunk_overlap: int = 50):
-        """Charger et traiter un document"""
+        """Charger et traiter un document (TXT ou PDF)"""
         print(f"\n📄 Chargement du document : {document_path}")
         
         if not Path(document_path).exists():
             raise FileNotFoundError(f"Document non trouvé : {document_path}")
         
-        # Charger le document
-        loader = self.TextLoader(document_path, encoding="utf-8")
+        # Charger le document selon son type
+        if document_path.lower().endswith('.pdf'):
+            loader = self.PyPDFLoader(document_path)
+            print("  ℹ️  Type: PDF")
+        else:
+            loader = self.TextLoader(document_path, encoding="utf-8")
+            print("  ℹ️  Type: Texte")
+        
         documents = loader.load()
         
         # Chunking

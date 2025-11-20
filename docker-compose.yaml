@@ -60,7 +60,7 @@ services:
       # Configuration pour utiliser LiteLLM comme source de modèles
       - OLLAMA_BASE_URL=http://litellm:4000
       - OPEN_WEBUI_BASE_URL=http://0.0.0.0:8080
-      - OPENAI_API_KEY=sk-not-required
+      - OPENAI_API_KEY=sk-mon-api-key-secrete
       - OPENAI_API_BASE_URL=http://litellm:4000/v1
       
       # Désactiver la connexion directe à Ollama
