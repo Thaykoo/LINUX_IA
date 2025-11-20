@@ -1,0 +1,138 @@
+services:
+  
+  # 1. PostgreSQL - Base de données Nextcloud (Optimisé)
+  postgres:
+    image: postgres:15-alpine
+    container_name: nextcloud-postgres
+    restart: always
+    environment:
+      - POSTGRES_DB=nextcloud
+      - POSTGRES_USER=nextcloud
+      - POSTGRES_PASSWORD=nextcloud_secure_password
+      # Optimisations PostgreSQL
+      - POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+    networks:
+      - nextcloud-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nextcloud"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # Optimisation ressources
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+
+  # 2. Redis - Cache pour Nextcloud
+  redis:
+    image: redis:alpine
+    container_name: nextcloud-redis
+    restart: always
+    networks:
+      - nextcloud-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # 3. Nextcloud - Application principale (Optimisé)
+  nextcloud:
+    image: nextcloud:latest
+    container_name: nextcloud-app
+    restart: always
+    environment:
+      # Configuration PostgreSQL
+      - POSTGRES_HOST=postgres
+      - POSTGRES_DB=nextcloud
+      - POSTGRES_USER=nextcloud
+      - POSTGRES_PASSWORD=nextcloud_secure_password
+      
+      # Configuration Redis
+      - REDIS_HOST=redis
+      
+      # Configuration Nextcloud
+      - NEXTCLOUD_ADMIN_USER=admin
+      - NEXTCLOUD_ADMIN_PASSWORD=admin_secure_password
+      - NEXTCLOUD_TRUSTED_DOMAINS=nextcloud.local localhost
+      - OVERWRITEPROTOCOL=https
+      - OVERWRITEHOST=nextcloud.local
+      - TRUSTED_PROXIES=nginx
+      
+      # Optimisations PHP
+      - PHP_MEMORY_LIMIT=1G
+      - PHP_UPLOAD_LIMIT=10G
+    volumes:
+      - nextcloud_data:/var/www/html
+    networks:
+      - nextcloud-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/status.php"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    # Optimisation ressources
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
+
+  # 4. Collabora Online - Suite bureautique en ligne
+  collabora:
+    image: collabora/code:latest
+    container_name: nextcloud-collabora
+    restart: always
+    environment:
+      - domain=nextcloud\\.local
+      - username=admin
+      - password=collabora_secure_password
+      - extra_params=--o:ssl.enable=false --o:ssl.termination=true
+      - dictionaries=fr_FR en_GB en_US
+    networks:
+      - nextcloud-network
+    cap_add:
+      - MKNOD
+
+  # 5. NGINX - Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: nextcloud-nginx
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./certs:/etc/nginx/certs:ro
+    networks:
+      - nextcloud-network
+    depends_on:
+      - nextcloud
+      - collabora
+
+# Définition des réseaux
+networks:
+  nextcloud-network:
+    driver: bridge
+
+# Définition des volumes pour la persistance des données
+volumes:
+  postgres_data:
+    driver: local
+  nextcloud_data:
+    driver: local

@@ -1,0 +1,31 @@
+# Configuration production avec Let's Encrypt
+version: '3.8'
+
+services:
+  # Certificats SSL automatiques avec Certbot
+  certbot:
+    image: certbot/certbot:latest
+    container_name: nextcloud-certbot
+    volumes:
+      - ./certbot/conf:/etc/letsencrypt
+      - ./certbot/www:/var/www/certbot
+      - ./certs:/etc/nginx/certs
+    command: certonly --webroot --webroot-path=/var/www/certbot --email admin@nextcloud.local --agree-tos --no-eff-email -d nextcloud.local
+    depends_on:
+      - nginx
+
+  # NGINX avec configuration Let's Encrypt
+  nginx:
+    volumes:
+      - ./certbot/conf:/etc/letsencrypt:ro
+      - ./certbot/www:/var/www/certbot:ro
+    environment:
+      - SSL_CERT_PATH=/etc/letsencrypt/live/nextcloud.local/fullchain.pem
+      - SSL_KEY_PATH=/etc/letsencrypt/live/nextcloud.local/privkey.pem
+
+# Volumes pour persistance des certificats
+volumes:
+  certbot_conf:
+    driver: local
+  certbot_www:
+    driver: local

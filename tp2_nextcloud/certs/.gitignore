@@ -1,0 +1,6 @@
+# Fichiers de certificats SSL générés par mkcert
+*.pem
+*.key
+nextcloud.local*
+
+# Ne pas commiter les certificats en production
